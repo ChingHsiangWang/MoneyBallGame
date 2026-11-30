@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>燒錢球團</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rowdy ballpark satire, a club owner's nightmare told with a grin
+   IDEA: the old hand-flipped outfield scoreboard of a southern Taiwan ballpark
+   PICTURE: the scoreboard itself is the board: teams as lit rows, cash as flip numerals
+   COLOUR and TYPE: scoreboard green, infield clay, bulb yellow; Noto Sans TC 900 + Oswald numerals
+   LAYOUT: event + turn banner, scoreboard, your dugout, hand of cards, play log */
+:root{color-scheme:dark;--bg:#0b2a20;--board:#0f3d2e;--board2:#145240;--clay:#c8693a;--bulb:#ffd23f;--chalk:#f4f1e6;--dim:#a9c9ba;--red:#ff6b5b;--line:rgba(244,241,230,.14)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--chalk);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1000px;margin:0 auto;padding:16px max(4vw,12px) 48px}
+h1{font-weight:900;font-size:clamp(30px,6vw,44px);line-height:1.05;margin:0}
+.top{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.round{font-family:Oswald,sans-serif;color:var(--bulb);font-size:20px}
+.num{font-family:Oswald,sans-serif;font-variant-numeric:tabular-nums}
+.board{background:var(--board);border:6px solid #062018;border-radius:10px;box-shadow:inset 0 0 0 2px var(--board2),0 10px 30px rgba(0,0,0,.4);padding:10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 56px 64px 76px 56px;gap:8px;align-items:center;padding:8px 6px;border-bottom:1px dashed var(--line)}
+.row:last-child{border:0}.row.h{font-size:13px;color:var(--dim);padding-block:2px}.row.h>div:not(:first-child){text-align:right}
+.row .n{font-weight:900;line-height:1.25}.row .n small{display:block;font-weight:500;font-size:13px;color:var(--dim)}
+.row.cur{background:rgba(255,210,63,.1);border-radius:6px}
+.row.cur .n b::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%;background:var(--bulb);box-shadow:0 0 8px var(--bulb)}
+.row.out{opacity:.4}.row.out .n b{text-decoration:line-through}
+.flip{display:inline-block;background:#06150f;color:var(--bulb);padding:1px 7px;border-radius:4px;text-align:right;min-width:50px}
+.row>.num{text-align:right}
+.fans{display:flex;gap:2px;justify-content:flex-end}.fans i{width:4px;height:12px;background:#24584a;border-radius:1px}.fans i.on{background:var(--bulb)}
+.tag{font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;background:var(--clay);color:#fff;white-space:nowrap;margin-left:4px}
+.tag.y{background:var(--bulb);color:#1b1b1b}.tag.g{background:#2f7d5b}
+section{margin-top:18px}
+h2{font-size:20px;margin:0 0 8px;font-weight:900}
+.banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--clay);color:#fff;border-radius:10px;padding:10px 14px;margin-bottom:12px}
+.banner b{font-size:17px}.banner.me{background:var(--bulb);color:#1b1b1b}.banner.ev{background:#123f30;border:1px solid var(--line);color:var(--chalk)}
+.dug{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}
+.panel{background:#0e3326;border:1px solid var(--line);border-radius:10px;padding:12px}
+.roster{display:grid;gap:6px}
+.pl{display:grid;grid-template-columns:26px minmax(0,1fr) auto auto;gap:8px;align-items:center;background:#123f30;padding:6px 8px;border-radius:6px}
+.pl.inj{background:#3a1f1a}.pl .pos{font-weight:900;color:var(--bulb);text-align:center}
+.stars{color:var(--bulb);letter-spacing:-1px;white-space:nowrap}
+.sal{font-size:13px;color:var(--dim);white-space:nowrap}
+.fac{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.fac span{font-size:13px;padding:3px 8px;border-radius:20px;border:1px solid var(--line);color:var(--dim)}
+.fac span.on{background:var(--board2);color:var(--chalk);border-color:var(--bulb)}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:3px 0;font-size:15px}
+.hand{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{all:unset;box-sizing:border-box;cursor:pointer;min-height:150px;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--chalk);color:#1c2620;border-top:10px solid var(--clay);box-shadow:0 4px 0 #06150f}
+.card.atk{border-color:var(--red)}.card.self{border-color:#3fae6b}.card.def{border-color:#4d8bff}
+.card b{font-size:17px;font-weight:900;line-height:1.2}
+.card small{font-size:13px;line-height:1.4;color:#3d4a43}
+.card .cost{margin-top:auto;font-family:Oswald,sans-serif;font-size:15px;color:#a14d22}
+.card:focus-visible,.btn:focus-visible,input:focus-visible{outline:3px solid var(--bulb);outline-offset:2px}
+.card[aria-disabled=true]{opacity:.55}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.btn{font:700 16px "Noto Sans TC",sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:0;background:var(--bulb);color:#1b1b1b;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--chalk);border:1px solid var(--line)}
+.btn.sm{min-height:36px;font-size:14px;padding:0 12px}
+.btn:disabled{opacity:.45;cursor:default}
+input{font:700 22px Oswald,sans-serif;letter-spacing:.2em;text-transform:uppercase;min-height:44px;width:8em;padding:0 12px;border-radius:8px;border:2px solid var(--line);background:#06150f;color:var(--bulb)}
+.hint{color:var(--dim);font-size:14px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5bd88a;margin-right:6px}.dot.off{background:#777}
+input.name{letter-spacing:0;text-transform:none;font:700 17px 'Noto Sans TC',sans-serif;width:11em;color:var(--chalk)}.err{color:var(--red);font-weight:700}
+.log{max-height:280px;overflow:auto;font-size:14px;background:#06150f;border-radius:8px;padding:10px 12px}
+.log p{margin:0 0 4px}.log .t{color:var(--bulb);font-weight:700}.log .e{color:#8fd3ff;font-weight:700}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:end;justify-content:center;z-index:9}
+.sheet.show{display:flex}
+.sheet>div{background:var(--board);width:min(560px,100%);max-height:90vh;overflow:auto;border-radius:14px 14px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom));border-top:4px solid var(--bulb)}
+.sheet h3{margin:0 0 6px;font-size:22px}
+.opts{display:grid;gap:8px;margin-top:12px}
+.start{padding:22px 16px}
+.start p{max-width:620px;color:var(--dim)}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:16px}
+.mode{background:#0e3326;border:1px solid var(--line);border-radius:10px;padding:14px}
+.mode h3{margin:0 0 6px;font-size:19px}
+.code{font:700 clamp(40px,10vw,64px)/1 Oswald,sans-serif;letter-spacing:.15em;color:var(--bulb);background:#06150f;display:inline-block;padding:8px 16px;border-radius:8px}
+.seats{display:grid;gap:8px;margin-top:14px}
+.seat{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#123f30;border-radius:8px;padding:10px 12px;min-height:52px}
+.seat.empty{background:transparent;border:1px dashed var(--line);color:var(--dim)}
+details{margin-top:14px;color:var(--dim)}summary{cursor:pointer;font-weight:700;color:var(--chalk)}
+.rules li{margin-bottom:4px}
+@media(max-width:700px){.dug{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr) 40px 44px 60px 42px;gap:5px;font-size:14px;padding-inline:2px}.flip{min-width:40px;padding:1px 4px}.fans i{width:3px}.hand{grid-template-columns:repeat(2,minmax(0,1fr))}.card{min-height:140px}}
+@media(prefers-reduced-motion:no-preference){.flip.bump{animation:b .6s}@keyframes b{50%{background:var(--clay);color:#fff}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>燒錢球團</h1><span class="round" id="round"></span></div>
+  <div id="app"><div class="board start"><p>球場開燈中…</p></div></div>
+</div>
+<div class="sheet" id="sheet"><div id="sheetBody"></div></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const d6=()=>1+Math.floor(Math.random()*6);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const MAXR=12,HAND=5,PLAYS=2;
+const TEAMS=['府城鯨魚','港都海鷗','山城雲豹','首都火鳥'];
+const STARS=['阿強 Baby','火球阿明','鐵臂阿豪','神之左手'];
+const FIRST=['阿','小','大','老'],LAST=['強','明','豪','傑','偉','翔','勇','廷','恩','凱','宏','杰','文','志'];
+const TR={glass:'玻璃人',idol:'人氣王',rookie:'新秀',vet:'老將'};
+const TRD={glass:'容易受傷',idol:'健康時門票 +1、周邊多賣 1 件',rookie:'每回合有機會能力 +1',vet:'便宜、能力穩定，但比較容易受傷'};
+
+const CARDS=[
+ {k:'comp',n:'補償挑選',t:'atk',c:0,q:4,d:'把你薪水最高的球員（優先傷兵）塞給對手，薪水照付。'},
+ {k:'inj',n:'傷兵名單',t:'atk',c:0,q:4,d:'對手一名健康球員受傷，薪水照扣。'},
+ {k:'mega',n:'天價合約',t:'atk',c:0,q:3,d:'逼對手以月薪 3 簽下一名能力未知的球員。'},
+ {k:'poach',n:'挖角',t:'atk',c:3,q:2,d:'花 3 搶走對手能力最高的健康球員。'},
+ {k:'arb',n:'薪資仲裁',t:'atk',c:0,q:2,d:'對手薪水最高的球員月薪 +1。'},
+ {k:'typh',n:'颱風來襲',t:'atk',c:0,q:3,d:'對手球場待修：修好前沒有門票收入。'},
+ {k:'black',n:'球場停電',t:'atk',c:0,q:2,d:'對手下一場比賽戰力 −4。'},
+ {k:'fake',n:'山寨商品',t:'atk',c:0,q:2,d:'對手周邊庫存減半。'},
+ {k:'bad',n:'爛行銷企劃',t:'atk',c:0,q:3,d:'逼對手花 3 辦一場尷尬的行銷活動，人氣 −1。'},
+ {k:'press',n:'爆料記者',t:'atk',c:0,q:2,d:'對手人氣 −2，下一場周邊賣不出去。'},
+ {k:'tax',n:'國稅局查帳',t:'atk',c:0,q:2,d:'對手補繳現金的 20%（至少 2）。'},
+ {k:'sign',n:'簽自由球員',t:'self',c:2,q:4,d:'花 2 從自由市場簽一名球員。'},
+ {k:'draft',n:'選秀新秀',t:'self',c:1,q:3,d:'花 1 簽一名月薪 1 的新秀，之後會慢慢變強。'},
+ {k:'rel',n:'釋出球員',t:'self',c:1,q:3,d:'付 1 遣散費，釋出薪水最高的傷兵（沒有傷兵就釋出最貴的人）。'},
+ {k:'rehab',n:'防護員加班',t:'self',c:2,q:2,d:'花 2 讓一名傷兵立刻歸隊。'},
+ {k:'spon',n:'冠名贊助',t:'self',c:0,q:3,d:'立即獲得 5。'},
+ {k:'tv',n:'轉播權',t:'self',c:0,q:2,d:'立即獲得 7。'},
+ {k:'fix',n:'球場修繕',t:'self',c:3,q:3,d:'花 3 修好待修的球場。'},
+ {k:'screen',n:'大螢幕',t:'self',c:5,q:2,d:'花 5：每次主場門票 +2（最多 2 座）。'},
+ {k:'box',n:'豪華包廂',t:'self',c:6,q:2,d:'花 6：每回合固定收入 +2。'},
+ {k:'turf',n:'新草皮',t:'self',c:4,q:2,d:'花 4：傷兵更快復出，也比較少受傷。'},
+ {k:'merch',n:'周邊進貨',t:'self',c:3,q:4,d:'花 3：庫存 +4。贏球、人氣高賣得好；超過 4 件要付倉儲費。'},
+ {k:'cheer',n:'啦啦隊',t:'self',c:2,q:2,d:'花 2：門票 +1，但每回合多付 1 薪水。'},
+ {k:'theme',n:'主題日',t:'self',c:1,q:3,d:'花 1：下一場門票加倍，人氣 +1。'},
+ {k:'fanfest',n:'球迷見面會',t:'self',c:2,q:2,d:'花 2：人氣 +2。'},
+ {k:'prot',n:'保護名單',t:'def',c:0,q:4,d:'自動擋下補償挑選、天價合約、挖角、薪資仲裁。'},
+ {k:'sci',n:'運科團隊',t:'def',c:0,q:3,d:'自動擋下傷兵名單、球場停電。'},
+ {k:'dike',n:'防颱工程',t:'def',c:0,q:2,d:'自動擋下颱風來襲（含颱風季事件，不會用掉）。'},
+ {k:'law',n:'法務部',t:'def',c:0,q:3,d:'自動擋下山寨商品、國稅局查帳。'},
+ {k:'pr',n:'公關部',t:'def',c:0,q:3,d:'自動擋下爛行銷企劃、爆料記者。'}];
+const C=Object.fromEntries(CARDS.map(c=>[c.k,c]));
+const BLOCK={comp:'prot',mega:'prot',poach:'prot',arb:'prot',inj:'sci',black:'sci',typh:'dike',fake:'law',tax:'law',bad:'pr',press:'pr'};
+const EVENTS=[
+ {n:'颱風季',d:'每支球團 1/3 機率球場待修（手上有防颱工程的不受影響）。'},
+ {n:'國際賽徵召',d:'各隊能力 5 的球員各有一半機率帶傷回來。'},
+ {n:'球迷暴增',d:'所有球團人氣 +1。'},
+ {n:'景氣寒冬',d:'贊助縮水，每支球團付 2。'},
+ {n:'簽賭疑雲',d:'聯盟形象受損，所有球團人氣 −1。'},
+ {n:'轉播大約',d:'本輪聯盟分紅 +2。'},
+ {n:'薪資仲裁季',d:'各隊薪水最高的球員月薪 +1。'},
+ {n:'明星賽',d:'每位健康的人氣王替球團賺進 3。'},
+ {n:'平靜的一週',d:'什麼事都沒發生。'}];
+
+let G=null;
+const ST={mode:null,me:null,name:'',code:null,peer:null,conns:{},host:null,err:'',info:'',aiV:-1,vSeen:-1,vAt:Date.now(),linkLost:false,prefill:''};
+
+/* ---------- engine ---------- */
+const pname=()=>pick(FIRST)+pick(LAST)+pick(['','','仔','哥']);
+const mkP=(power,salary,extra={})=>({id:++G.nid,name:pname(),pos:pick(['投','打']),power,salary,inj:false,trait:null,...extra});
+function pool(){const r=Math.random();
+ if(r<.12)return mkP(1,1,{trait:'rookie'});
+ if(r<.22)return mkP(3,1,{trait:'vet'});
+ if(r<.30)return mkP(4,2,{trait:'idol'});
+ const pw=Math.min(5,Math.ceil(d6()*.8));return mkP(pw,pw>=4?2:1,pw>=4&&Math.random()<.3?{trait:'glass'}:{});}
+const log=(m,c='')=>{G.log.unshift({m,c});if(G.log.length>60)G.log.length=60};
+const alive=()=>G.teams.filter(t=>!t.out);
+const pay=t=>t.roster.reduce((s,p)=>s+p.salary,0)+(t.cheer?1:0);
+const upkeep=t=>2+Math.max(0,t.stock-4);
+const burn=t=>pay(t)+upkeep(t);
+const str=t=>t.roster.filter(p=>!p.inj).reduce((s,p)=>s+p.power,0);
+const idols=t=>t.roster.filter(p=>!p.inj&&p.trait==='idol').length;
+const fansAdd=(t,n)=>{t.fans=Math.max(0,Math.min(10,t.fans+n))};
+function draw(t){while(t.hand.length<HAND){if(!G.deck.length){G.deck=shuffle(G.disc);G.disc=[]}if(!G.deck.length)break;t.hand.push(G.deck.pop())}}
+
+function newGame(seats){
+ const keep={host:G?.host,code:G?.code,v:G?.v||0};
+ G={...keep,status:'play',nid:0,deck:shuffle(CARDS.flatMap(c=>Array(c.q).fill(c.k))),disc:[],log:[],round:1,cur:0,played:0,bonus:0,event:null,teams:[],seats};
+ seats.forEach((s,i)=>{
+  const roster=[mkP(5,3,{name:STARS[i],pos:'投',trait:'glass'}),pool(),pool(),pool()];
+  G.teams.push({i,uid:s.uid||null,ai:!!s.ai,owner:s.name||'',name:TEAMS[i],cash:20,roster,hand:[],w:0,l:0,streak:0,fans:5,broken:false,screen:0,box:false,turf:false,cheer:false,stock:2,mods:{},out:false});
+ });
+ G.teams.forEach(draw);
+ log(`開幕！${G.teams.length} 支球團、${MAXR} 輪。撐到最後，或季末現金最多就贏。`,'t');
+ roundEvent();startTurn();
+}
+
+function roundEvent(){
+ const e=pick(EVENTS);G.event=e;G.bonus=0;
+ log(`第 ${G.round} 輪聯盟事件：${e.n}。${e.d}`,'e');
+ for(const t of alive()){
+  if(e.n==='颱風季'&&!t.hand.includes('dike')&&d6()<=2){t.broken=true;log(`${t.name} 球場被颱風吹壞`)}
+  if(e.n==='國際賽徵召')for(const p of t.roster)if(p.power>=5&&!p.inj&&Math.random()<.5){p.inj=true;log(`${t.name}：${p.name} 國際賽帶傷回來`)}
+  if(e.n==='球迷暴增')fansAdd(t,1);
+  if(e.n==='景氣寒冬')t.cash-=2;
+  if(e.n==='簽賭疑雲')fansAdd(t,-1);
+  if(e.n==='薪資仲裁季'&&t.roster.length){[...t.roster].sort((a,b)=>b.salary-a.salary)[0].salary++}
+  if(e.n==='明星賽'){const n=idols(t);if(n){t.cash+=3*n;log(`${t.name} 明星賽進帳 ${3*n}`)}}
+ }
+ if(e.n==='轉播大約')G.bonus=2;
+}
+
+function startTurn(){
+ const t=G.teams[G.cur];G.played=0;G.ts=Date.now();
+ for(const p of t.roster){
+  if(p.inj){if(d6()>=(t.turf?4:5)){p.inj=false;log(`${t.name}：${p.name} 傷癒歸隊`)}}
+  else{const r=(p.trait==='glass'?.18:p.trait==='vet'?.1:.06)*(t.turf?.5:1);
+   if(Math.random()<r){p.inj=true;log(`${t.name}：${p.name} 受傷，進入傷兵名單`)}
+   else if(p.trait==='rookie'&&p.power<5&&Math.random()<.3){p.power++;log(`${t.name}：新秀 ${p.name} 成長，能力升到 ${p.power}`)}}
+ }
+ const foes=alive().filter(o=>o!==t),opp=pick(foes);const m=t.mods||{};
+ let inc=3+G.bonus,txt='';
+ if(opp){
+  const a=Math.max(0,str(t)-(m.black?4:0))+d6(),b=str(opp)+d6(),win=a>=b;
+  if(win){t.w++;t.streak=Math.max(1,t.streak+1);fansAdd(t,1)}else{t.l++;t.streak=Math.min(-1,t.streak-1);if(t.streak<=-2)fansAdd(t,-1)}
+  if(!t.broken){let tk=(win?4:2)+Math.floor(t.fans/2)+t.screen*2+(t.cheer?1:0)+idols(t);if(m.theme)tk*=2;inc+=tk}
+  if(t.box)inc+=2;
+  const sold=m.press?0:Math.min(t.stock,(win?2:1)+(t.fans>=7?1:0)+(idols(t)?1:0));t.stock-=sold;inc+=sold*2;
+  txt=`${win?'勝':'敗'} ${opp.name} ${a}:${b}，進帳 ${inc}${t.broken?'（球場待修沒門票）':''}${sold?`，周邊賣出 ${sold} 件`:''}`;
+ }
+ t.mods={};t.cash+=inc;draw(t);
+ log(`${t.name} ${txt}`,'t');
+}
+
+function endTurn(){
+ const t=G.teams[G.cur];const cost=burn(t);t.cash-=cost;
+ log(`${t.name} 付薪水與維護費 ${cost}，剩 ${t.cash}`);
+ if(t.cash<0){t.out=true;log(`${t.name} 宣告破產！`,'t');G.disc.push(...t.hand);t.hand=[]}
+ const humanOut=ST.mode==='local'&&G.teams.some(x=>!x.ai&&x.out);
+ if(alive().length<=1||humanOut)return finish();
+ let nx=G.cur;do{nx=(nx+1)%G.teams.length;if(nx===0){G.round++;if(G.round>MAXR)return finish();roundEvent()}}while(G.teams[nx].out);
+ G.cur=nx;startTurn();
+}
+
+function finish(){
+ const live=alive();
+ if(live.length>1){const ch=[...live].sort((a,b)=>b.w-a.w||b.cash-a.cash)[0];ch.cash+=10;log(`${ch.name} 拿下總冠軍（${ch.w} 勝），獎金 +10`,'t')}
+ G.rank=[...G.teams].sort((a,b)=>(a.out-b.out)||(b.cash-a.cash)).map(t=>t.i);
+ G.status='over';log('球季結束。','t');
+}
+
+function canPlay(t,k){
+ const c=C[k];if(!c||c.t==='def'||G.played>=PLAYS||t.cash<c.c)return false;
+ if((k==='comp'||k==='rel')&&t.roster.length<=2)return false;
+ if(k==='fix'&&!t.broken)return false;
+ if(k==='rehab'&&!t.roster.some(p=>p.inj))return false;
+ if(k==='screen'&&t.screen>=2)return false;
+ if((k==='box'&&t.box)||(k==='turf'&&t.turf)||(k==='cheer'&&t.cheer))return false;
+ if(k==='theme'&&t.mods?.theme)return false;
+ return true;
+}
+function play(t,k,tg){
+ const c=C[k];t.hand.splice(t.hand.indexOf(k),1);G.disc.push(k);G.played++;t.cash-=c.c;
+ if(c.t==='atk'){
+  const b=BLOCK[k];
+  if(tg.hand.includes(b)){tg.hand.splice(tg.hand.indexOf(b),1);G.disc.push(b);return log(`${t.name} 對 ${tg.name} 打出「${c.n}」，被「${C[b].n}」擋下！`)}
+  if(k==='comp'){const p=[...t.roster].sort((a,b)=>(b.inj-a.inj)||(b.salary-a.salary))[0];t.roster.splice(t.roster.indexOf(p),1);tg.roster.push(p);log(`${t.name} 補償挑選：${p.name}（月薪 ${p.salary}${p.inj?'，傷兵':''}）轉到 ${tg.name}`)}
+  if(k==='inj'){const h=tg.roster.filter(p=>!p.inj);if(h.length){const p=pick(h);p.inj=true;log(`${t.name} 讓 ${tg.name} 的 ${p.name} 進了傷兵名單`)}else log(`${tg.name} 全隊都在傷兵名單，傷無可傷`)}
+  if(k==='mega'){const p=mkP(1+Math.floor(Math.random()*5),3);tg.roster.push(p);log(`${tg.name} 被迫簽下天價球員 ${p.name}，能力 ${p.power}，月薪 3`)}
+  if(k==='poach'){const h=tg.roster.filter(p=>!p.inj).sort((a,b)=>b.power-a.power);if(h.length&&tg.roster.length>1){const p=h[0];tg.roster.splice(tg.roster.indexOf(p),1);t.roster.push(p);log(`${t.name} 挖走 ${tg.name} 的 ${p.name}（能力 ${p.power}）`)}else log('挖角失敗，沒人可挖')}
+  if(k==='arb'&&tg.roster.length){const p=[...tg.roster].sort((a,b)=>b.salary-a.salary)[0];p.salary++;log(`${tg.name} 的 ${p.name} 仲裁勝訴，月薪升到 ${p.salary}`)}
+  if(k==='typh'){tg.broken=true;log(`颱風來襲！${tg.name} 球場待修`)}
+  if(k==='black'){tg.mods={...tg.mods,black:1};log(`${tg.name} 球場停電，下一場戰力 −4`)}
+  if(k==='fake'){const lost=Math.ceil(tg.stock/2);tg.stock-=lost;log(`山寨商品搶市，${tg.name} 周邊報廢 ${lost} 件`)}
+  if(k==='bad'){tg.cash-=3;fansAdd(tg,-1);log(`${tg.name} 被迫辦了一場爛行銷活動，花 3、人氣 −1`)}
+  if(k==='press'){fansAdd(tg,-2);tg.mods={...tg.mods,press:1};log(`爆料記者出手，${tg.name} 人氣 −2，下一場周邊滯銷`)}
+  if(k==='tax'){const f=Math.max(2,Math.floor(Math.max(0,tg.cash)*.2));tg.cash-=f;log(`國稅局查帳，${tg.name} 補繳 ${f}`)}
+  return;
+ }
+ if(k==='sign'){const p=pool();t.roster.push(p);log(`${t.name} 簽下 ${p.name}（能力 ${p.power}，月薪 ${p.salary}${p.trait?'，'+TR[p.trait]:''}）`)}
+ if(k==='draft'){const p=mkP(1,1,{trait:'rookie'});t.roster.push(p);log(`${t.name} 選進新秀 ${p.name}`)}
+ if(k==='rel'){const p=[...t.roster].sort((a,b)=>(b.inj-a.inj)||(b.salary-a.salary))[0];t.roster.splice(t.roster.indexOf(p),1);log(`${t.name} 釋出 ${p.name}，省下月薪 ${p.salary}`)}
+ if(k==='rehab'){const p=t.roster.filter(p=>p.inj).sort((a,b)=>b.power-a.power)[0];p.inj=false;log(`${t.name} 防護員加班，${p.name} 提前歸隊`)}
+ if(k==='spon'){t.cash+=5;log(`${t.name} 拿到冠名贊助 +5`)}
+ if(k==='tv'){t.cash+=7;log(`${t.name} 賣出轉播權 +7`)}
+ if(k==='fix'){t.broken=false;log(`${t.name} 修好球場`)}
+ if(k==='screen'){t.screen++;log(`${t.name} 蓋了大螢幕`)}
+ if(k==='box'){t.box=true;log(`${t.name} 開放豪華包廂`)}
+ if(k==='turf'){t.turf=true;log(`${t.name} 換上新草皮`)}
+ if(k==='merch'){t.stock+=4;log(`${t.name} 周邊進貨 4 件`)}
+ if(k==='cheer'){t.cheer=true;log(`${t.name} 組了啦啦隊`)}
+ if(k==='theme'){t.mods={...t.mods,theme:1};fansAdd(t,1);log(`${t.name} 宣布下一場是主題日`)}
+ if(k==='fanfest'){fansAdd(t,2);log(`${t.name} 辦球迷見面會，人氣 +2`)}
+}
+
+function aiPlay(t){
+ const foes=alive().filter(o=>o!==t);
+ const prio={fix:0,rehab:1,rel:2,fanfest:3,spon:4,tv:4};
+ const order=shuffle([...t.hand]).sort((a,b)=>(prio[a]??5)-(prio[b]??5));
+ for(const k of order){
+  if(G.played>=PLAYS)break;if(!t.hand.includes(k)||!canPlay(t,k))continue;
+  const c=C[k],safe=t.cash-c.c>=burn(t)+1;
+  if(c.t==='atk'){if(c.c&&!safe)continue;play(t,k,Math.random()<.5?pick(foes):[...foes].sort((a,b)=>b.cash-a.cash)[0]);continue}
+  if(k==='rel'&&!t.roster.some(p=>p.inj)&&burn(t)<t.cash/2)continue;
+  if(k==='fanfest'&&t.fans>7)continue;
+  if(k==='merch'&&t.stock>3)continue;
+  if(c.c&&!safe&&k!=='rel')continue;
+  play(t,k);
+ }
+}
+
+/* ---------- network (host-authoritative, PeerJS) ---------- */
+const PREFIX='burnclub-tw-';
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+ST.me=store.get('bc-token')||('p'+Math.random().toString(36).slice(2,12));store.set('bc-token',ST.me);
+ST.name=store.get('bc-name')||'';
+ST.prefill=(new URLSearchParams(location.search).get('room')||'').toUpperCase().slice(0,4);
+const cleanName=n=>String(n||'').replace(/\s+/g,' ').trim().slice(0,12)||'玩家';
+const myTeam=()=>G?.teams?.find(t=>t.uid===ST.me&&!t.ai);
+const isHost=()=>ST.mode==='host'||ST.mode==='local';
+const online=()=>new Set(G?.online||[]);
+function teamOwner(t){return t.ai?'電腦':(ST.mode==='local'?'你':(t.owner||'玩家'))}
+
+function apply(uid,a){
+ if(!G||!a||typeof a!=='object')return false;
+ const host=uid===G.host,t=G.teams?.find(x=>x.uid===uid&&!x.ai),cur=G.teams?.[G.cur];
+ switch(a.type){
+  case 'join':{if(G.status!=='lobby')return false;const s=G.seats.find(s=>s.uid===uid);if(s){s.name=cleanName(a.name);return true}if(G.seats.length>=4)return false;G.seats.push({uid,name:cleanName(a.name),ai:false});return true}
+  case 'leave':if(G.status!=='lobby'||host)return false;G.seats=G.seats.filter(s=>s.uid!==uid);return true;
+  case 'addai':if(!host||G.status!=='lobby'||G.seats.length>=4)return false;G.seats.push({uid:null,name:'電腦',ai:true});return true;
+  case 'rm':{const i=a.i|0;if(!host||G.status!=='lobby'||!G.seats[i]||G.seats[i].uid===G.host)return false;G.seats.splice(i,1);return true}
+  case 'start':if(!host||G.status!=='lobby'||G.seats.length<2)return false;newGame(G.seats);return true;
+  case 'play':{const c=C[a.k];if(!c||!t||G.status!=='play'||cur!==t||!t.hand.includes(a.k)||!canPlay(t,a.k))return false;
+   let tg=null;if(c.t==='atk'){tg=G.teams[a.ti|0];if(!tg||tg.out||tg===t)return false}play(t,a.k,tg);return true}
+  case 'discard':{if(!t||G.status!=='play'||cur!==t)return false;const i=t.hand.indexOf(a.k);if(i<0)return false;t.hand.splice(i,1);G.disc.push(a.k);log(`${t.name} 棄掉一張牌`);return true}
+  case 'end':if(!t||G.status!=='play'||cur!==t)return false;endTurn();return true;
+  case 'skip':{if(G.status!=='play'||a.v!==G.v||!cur||cur.ai||cur.uid===uid||!t)return false;
+   const gone=!online().has(cur.uid)&&Date.now()-(G.ts||0)>20000,idle=Date.now()-(G.ts||0)>90000;if(!gone&&!idle)return false;
+   log(`${cur.name}（${cur.owner||'玩家'}）${gone?'斷線':'太久沒動作'}，由其他人代為結束回合`);endTurn();return true}
+  case 'relobby':if(!host||G.status!=='over')return false;G={status:'lobby',host:G.host,code:G.code,seats:G.seats.filter(s=>s.ai||online().has(s.uid)),online:G.online,v:G.v,ts:Date.now()};return true;
+ }
+ return false;
+}
+function dispatch(a){
+ if(ST.mode==='guest'){if(ST.host?.open)ST.host.send({type:'act',a});else{ST.linkLost=true;render()}return}
+ if(apply(ST.me,a)){G.v++;G.ts=Date.now();afterChange()}else render();
+}
+function redact(uid){const r=clone(G);if(r.deck){r.deckN=r.deck.length;r.deck=[];r.disc=[]}(r.teams||[]).forEach(t=>{if(t.uid!==uid||t.ai)t.hand=t.hand.map(()=>'?')});return r}
+function broadcast(){if(ST.mode!=='host')return;for(const c of Object.values(ST.conns))if(c.open&&c.uid){try{c.send({type:'state',g:redact(c.uid)})}catch(e){}}}
+function refreshOnline(){if(ST.mode!=='host'||!G)return;G.online=[ST.me,...Object.values(ST.conns).filter(c=>c.open&&c.uid).map(c=>c.uid)]}
+function saveHost(){if(ST.mode==='host'&&G)store.set('bc-host',JSON.stringify({code:ST.code,g:G}))}
+function afterChange(){refreshOnline();saveHost();broadcast();render();schedule()}
+function schedule(){
+ if(!isHost()||!G||G.status!=='play')return;
+ const t=G.teams[G.cur];if(!t?.ai||t.out||ST.aiV===G.v)return;ST.aiV=G.v;const v=G.v;
+ setTimeout(()=>{if(!G||G.v!==v||G.status!=='play')return;const c=G.teams[G.cur];if(!c.ai)return;aiPlay(c);endTurn();G.v++;G.ts=Date.now();afterChange()},ST.mode==='local'?900:1100+Math.random()*700);
+}
+// host may auto-skip a disconnected player's turn after 45 s
+setInterval(()=>{
+ if(ST.mode!=='host'||G?.status!=='play')return;const c=G.teams[G.cur];
+ if(c&&!c.ai&&c.uid!==ST.me&&!online().has(c.uid)&&Date.now()-(G.ts||0)>45000){log(`${c.name}（${c.owner||'玩家'}）斷線，自動結束回合`);endTurn();G.v++;G.ts=Date.now();afterChange()}
+},5000);
+
+const genCode=()=>Array.from({length:4},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
+function needName(){const el=$('#name');const n=el?el.value:ST.name;if(!String(n||'').trim()){ST.err='先輸入你的暱稱。';render();return null}ST.name=cleanName(n);store.set('bc-name',ST.name);return ST.name}
+function noPeer(){if(typeof window.Peer!=='function'){ST.err='連線元件載入失敗，請確認網路後重新整理。';render();return true}return false}
+function hostRoom(restored,tries=0){
+ if(noPeer())return;const code=restored?restored.code:genCode();
+ ST.info=restored?'正在恢復房間…':'正在建立房間…';ST.err='';render();
+ const peer=new Peer(PREFIX+code,{debug:0});
+ peer.on('open',()=>{
+  ST.peer=peer;ST.mode='host';ST.code=code;ST.info='';
+  G=restored?restored.g:{status:'lobby',host:ST.me,code,seats:[{uid:ST.me,name:ST.name,ai:false}],v:1,ts:Date.now()};
+  G.host=ST.me;afterChange();
+ });
+ peer.on('connection',conn=>{
+  conn.on('data',m=>onHostMsg(conn,m));
+  conn.on('close',()=>{delete ST.conns[conn.connectionId];afterChange()});
+  conn.on('error',()=>{});
+ });
+ peer.on('disconnected',()=>{if(!peer.destroyed)setTimeout(()=>{try{peer.reconnect()}catch(e){}},1500)});
+ peer.on('error',e=>{
+  if(e.type==='unavailable-id'){peer.destroy();
+   if(!restored&&tries<4)return hostRoom(null,tries+1);
+   ST.info='';ST.err=restored?'房號還被上一次的連線佔著，大約 1 分鐘後再按一次「繼續主持」。':'建立房間失敗，請再試一次。';return render()}
+  if(ST.mode!=='host'){ST.info='';ST.err='建立房間失敗（'+e.type+'），請檢查網路後再試。';peer.destroy();render()}
+ });
+}
+function onHostMsg(conn,m){
+ if(!m||typeof m!=='object')return;
+ if(m.type==='hello'){
+  conn.uid=String(m.token||'').slice(0,24);if(!conn.uid||conn.uid===ST.me)return conn.close();
+  for(const[k,c]of Object.entries(ST.conns))if(c.uid===conn.uid&&c!==conn){try{c.close()}catch(e){}delete ST.conns[k]}
+  ST.conns[conn.connectionId]=conn;
+  if(G.status==='lobby')apply(conn.uid,{type:'join',name:m.name});
+  else{const t=G.teams.find(x=>x.uid===conn.uid);if(t){t.owner=cleanName(m.name)}}
+  G.v++;afterChange();return;
+ }
+ if(m.type==='act'&&conn.uid){if(apply(conn.uid,m.a)){G.v++;G.ts=Date.now();afterChange()}else{try{conn.send({type:'state',g:redact(conn.uid)})}catch(e){}}}
+}
+function joinRoom(code){
+ code=String(code||'').trim().toUpperCase();if(!/^[A-Z0-9]{4}$/.test(code)){ST.err='房號是 4 個字元。';return render()}
+ if(noPeer())return;ST.err='';ST.info='連線到房間 '+code+'…';ST.linkLost=false;render();
+ try{ST.peer?.destroy()}catch(e){}
+ const peer=new Peer({debug:0});ST.peer=peer;let done=false;
+ const fail=msg=>{if(done)return;done=true;ST.info='';ST.err=msg;try{peer.destroy()}catch(e){}if(ST.mode==='guest'){ST.linkLost=true}render()};
+ const to=setTimeout(()=>fail('連不上房間 '+code+'：房號可能打錯，或房主已經離開。'),15000);
+ peer.on('open',()=>{
+  const conn=peer.connect(PREFIX+code,{reliable:true});
+  conn.on('open',()=>{done=true;clearTimeout(to);ST.mode='guest';ST.host=conn;ST.code=code;ST.info='';ST.linkLost=false;store.set('bc-room',code);conn.send({type:'hello',token:ST.me,name:ST.name})});
+  conn.on('data',m=>{if(m&&m.type==='state'&&m.g&&typeof m.g==='object'){G=m.g;if(G.v!==ST.vSeen){ST.vSeen=G.v;ST.vAt=Date.now()}render()}});
+  conn.on('close',()=>{if(ST.mode==='guest'){ST.linkLost=true;render()}});
+  conn.on('error',()=>{});
+ });
+ peer.on('error',e=>{clearTimeout(to);fail(e.type==='peer-unavailable'?'找不到房間 '+code+'，請確認房號，或請房主重新開房。':'連線失敗（'+e.type+'），請再試一次。')});
+}
+function leave(){
+ if(ST.mode==='guest'&&G?.status==='lobby'&&ST.host?.open){try{ST.host.send({type:'act',a:{type:'leave'}})}catch(e){}}
+ if(ST.mode==='host')store.del('bc-host');
+ if(ST.mode==='guest')store.del('bc-room');
+ const p=ST.peer;setTimeout(()=>{try{p?.destroy()}catch(e){}},300);
+ Object.assign(ST,{peer:null,conns:{},host:null,mode:null,code:null,linkLost:false,info:'',err:''});G=null;render();
+}
+function startLocal(n){
+ ST.mode='local';G={host:ST.me,v:0};
+ newGame([{uid:ST.me,name:'你',ai:false},...Array(n).fill(0).map(()=>({ai:true,name:'電腦'}))]);G.host=ST.me;G.v=1;
+ afterChange();
+}
+function inviteLink(){return location.origin+location.pathname+'?room='+ST.code}
+
+/* ---------- UI ---------- */
+function sheet(h){$('#sheetBody').innerHTML=h;$('#sheet').classList.add('show')}
+function closeSheet(){$('#sheet').classList.remove('show');$('#sheetBody').innerHTML=''}
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+
+function cardTap(idx){
+ const me=myTeam();if(!me)return;const k=me.hand[idx],c=C[k];if(!c)return;
+ const myTurn=G.status==='play'&&G.teams[G.cur]===me&&!me.out,ok=myTurn&&canPlay(me,k);
+ let why='';
+ if(c.t==='def')why='防禦卡：被攻擊時自動發動，不用打出。';
+ else if(!myTurn)why='還沒輪到你。';else if(G.played>=PLAYS)why='這回合已經打了 2 張。';
+ else if(me.cash<c.c)why='錢不夠。';else if(!ok)why='現在打不出這張。';
+ const foes=G.teams.filter(o=>!o.out&&o!==me);
+ const btns=ok?(c.t==='atk'?foes.map(f=>`<button class="btn" data-t="${f.i}">對 ${esc(f.name)}（${esc(teamOwner(f))}，現金 ${f.cash|0}）</button>`).join(''):`<button class="btn" data-t="-1">打出</button>`):'';
+ sheet(`<h3>${c.n}</h3><p>${c.d}</p>${why?`<p class="hint">${why}</p>`:''}<div class="opts">${btns}${myTurn?`<button class="btn ghost" data-x="1">棄掉這張</button>`:''}<button class="btn ghost" data-c="1">取消</button></div>`);
+ $('#sheetBody').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  closeSheet();if(b.dataset.c)return;
+  if(b.dataset.x)return dispatch({type:'discard',k});
+  dispatch({type:'play',k,ti:+b.dataset.t});
+ });
+}
+function dugout(me){
+ const roster=me.roster.map(p=>`<div class="pl ${p.inj?'inj':''}"><span class="pos">${esc(p.pos)}</span><span>${esc(p.name)}${p.inj?'<span class="tag">傷</span>':''}${p.trait?`<span class="tag g" title="${TRD[p.trait]||''}">${TR[p.trait]||''}</span>`:''}</span><span class="stars">${'★'.repeat(Math.max(0,Math.min(5,p.power|0)))}</span><span class="sal num">薪 ${p.salary|0}</span></div>`).join('');
+ const fac=[['大螢幕'+(me.screen?' ×'+me.screen:''),me.screen],['豪華包廂',me.box],['新草皮',me.turf],['啦啦隊',me.cheer]].map(([n,on])=>`<span class="${on?'on':''}">${n}</span>`).join('');
+ const m=me.mods||{};const notes=[m.theme&&'下一場主題日',m.black&&'下一場停電 −4',m.press&&'下一場周邊滯銷'].filter(Boolean);
+ return `<section class="dug"><div class="panel"><h2>你的球員 <span class="hint">戰力 ${str(me)}</span></h2><div class="roster">${roster||'<p class="hint">沒有球員</p>'}</div></div>
+ <div class="panel"><h2>球場與周邊</h2>
+ <div class="kv"><span>球場</span><span>${me.broken?'待修，沒有門票收入':'正常營運'}</span></div><div class="fac">${fac}</div>
+ <div class="kv"><span>人氣</span><span class="num">${me.fans} / 10</span></div>
+ <div class="kv"><span>周邊庫存</span><span class="num">${me.stock} 件</span></div>
+ <div class="kv"><span>每回合薪水</span><span class="num">${pay(me)}</span></div>
+ <div class="kv"><span>維護與倉儲</span><span class="num">${upkeep(me)}</span></div>
+ ${notes.length?`<p class="hint">${notes.join('、')}</p>`:''}</div></section>`;
+}
+function scoreboard(){
+ const on=online();
+ const rows=G.teams.map(t=>`<div class="row ${G.status==='play'&&t.i===G.cur?'cur':''} ${t.out?'out':''}">
+  <div class="n"><b>${esc(t.name)}</b>${t.uid===ST.me&&!t.ai?'<span class="tag y">你</span>':''}${t.broken?'<span class="tag">待修</span>':''}<small>${ST.mode==='local'||t.ai?'':`<span class="dot ${on.has(t.uid)?'':'off'}"></span>`}${esc(teamOwner(t))} · 手牌 ${t.hand.length}</small></div>
+  <div class="num">${t.w|0}-${t.l|0}</div><div class="fans" title="人氣 ${t.fans|0}">${Array.from({length:10},(_,i)=>`<i class="${i<t.fans?'on':''}"></i>`).join('')}</div>
+  <div class="num"><span class="flip ${t.i===G.cur?'bump':''}">${t.cash|0}</span></div><div class="num">−${burn(t)}</div></div>`).join('');
+ return `<div class="board"><div class="row h"><div>球團</div><div>戰績</div><div>人氣</div><div>現金</div><div>每回合</div></div>${rows}</div>`;
+}
+function playView(){
+ const me=myTeam(),cur=G.teams[G.cur],myTurn=G.status==='play'&&cur===me&&!me?.out;
+ let banner='';
+ if(G.status==='play'){
+  if(myTurn)banner=`<div class="banner me"><b>輪到你了</b><span>還能打 ${PLAYS-G.played} 張，打完按「結束回合」。</span></div>`;
+  else{
+   const idleFor=ST.mode==='guest'?Date.now()-ST.vAt:Date.now()-(G.ts||0);
+   const canSkip=ST.mode!=='local'&&!cur.ai&&me&&!me.out&&((!online().has(cur.uid)&&idleFor>20000)||idleFor>90000);
+   banner=`<div class="banner"><b>${esc(cur.name)}（${esc(teamOwner(cur))}）行動中</b>${canSkip?'<button class="btn sm" id="skip">對方好像離開了，替他結束回合</button>':''}</div>`}
+ }
+ const ev=G.event?`<div class="banner ev"><b>本輪事件：${esc(G.event.n)}</b><span>${esc(G.event.d)}</span></div>`:'';
+ const hand=me&&!me.out?`<section><h2>手牌</h2><div class="hand">${me.hand.map((k,i)=>{const c=C[k];if(!c)return '';return `<button class="card ${c.t}" data-i="${i}" aria-disabled="${!(myTurn&&canPlay(me,k))}"><b>${c.n}</b><small>${c.d}</small><span class="cost">${c.t==='def'?'防禦，自動發動':c.c?'花費 '+c.c:'免費'}</span></button>`}).join('')}</div>
+  <div class="bar"><button class="btn" id="end" ${myTurn?'':'disabled'}>結束回合並付薪水</button><span class="hint">支出 ${burn(me)}，付完剩 ${me.cash-burn(me)}</span></div></section>`
+  :`<p class="hint">${me?.out?'你的球團已破產，繼續觀戰。':'你在觀戰。'}</p>`;
+ const over=G.status==='over'?`<div class="banner me"><b>球季結束</b><span>${(G.rank||[]).map((i,n)=>{const t=G.teams[i];return t?`${n+1}. ${esc(t.name)}（${esc(teamOwner(t))}）${t.out?'破產':t.cash|0}`:''}).join('　')}</span>
+  ${ST.mode==='local'?'<button class="btn sm ghost" id="again">再來一季</button>':ST.mode==='host'?'<button class="btn sm ghost" id="relobby">回到等候室</button>':''}</div>`:'';
+ return `${over}${ev}${banner}${scoreboard()}${me&&!me.out?dugout(me):''}${hand}
+ <section><h2>比賽紀錄</h2><div class="log">${(G.log||[]).map(l=>`<p class="${esc(l.c)}">${esc(l.m)}</p>`).join('')}</div></section>
+ <div class="bar"><button class="btn ghost sm" id="leave">${ST.mode==='local'?'離開這局':'離開房間'}</button>${ST.code?`<span class="hint">房號 ${esc(ST.code)}${ST.mode==='host'?'，你是房主：請不要關掉這個分頁':''}</span>`:''}</div>`;
+}
+function lobbyView(){
+ const host=ST.mode==='host',seats=G.seats||[],on=online();
+ const list=[0,1,2,3].map(i=>{const s=seats[i];if(!s)return `<div class="seat empty"><span>${TEAMS[i]}：空位</span></div>`;
+  const who=s.ai?'電腦對手':`<span class="dot ${on.has(s.uid)?'':'off'}"></span>${esc(s.name)}${s.uid===ST.me?'（你）':''}${s.uid===G.host?' · 房主':''}`;
+  return `<div class="seat"><span><b>${TEAMS[i]}</b>　${who}</span>${host&&s.uid!==G.host?`<button class="btn sm ghost" data-rm="${i}">移除</button>`:''}</div>`}).join('');
+ const seated=seats.some(s=>s.uid===ST.me);
+ return `<div class="board start"><h2>等候室</h2><p>把邀請連結傳給朋友，對方點開輸入暱稱就能加入；也可以只告訴他房號。</p>
+ <div class="bar"><span class="code">${esc(G.code||ST.code)}</span><button class="btn" id="invite">分享邀請連結</button></div>
+ <div class="seats">${list}</div>
+ <div class="bar">${host?`<button class="btn ghost" id="addai" ${seats.length>=4?'disabled':''}>加入電腦對手</button><button class="btn" id="go" ${seats.length<2?'disabled':''}>開始球季（${seats.length} 隊）</button>`:seated?'<span class="hint">等房主開始球季…</span>':'<span class="hint">房間已滿，你在觀戰。</span>'}
+ <button class="btn ghost" id="leave">離開房間</button></div>
+ ${host?'<p class="hint">你是房主，遊戲由你的瀏覽器主持，整場請不要關掉這個分頁。</p>':''}</div>`;
+}
+function startView(){
+ let saved=null;try{saved=JSON.parse(store.get('bc-host')||'null')}catch(e){}
+ if(saved&&(!saved.g||saved.g.status==='over'))saved=null;
+ const lastRoom=store.get('bc-room')||'';
+ return `<div class="board start"><h2 style="font-size:28px">當老闆，比誰先燒光錢</h2>
+ <p>經營一支職棒球團：贏球賺門票、賣周邊、衝人氣，再把高薪傷兵、天價合約、颱風和國稅局丟給對手。現金低於零就破產。</p>
+ <div class="bar"><label for="name" class="hint">你的暱稱</label><input id="name" class="name" maxlength="12" value="${esc(ST.name)}" placeholder="例如 阿凱" autocomplete="nickname"></div>
+ <div class="modes">
+  <div class="mode"><h3>${ST.prefill?'加入朋友的房間':'線上對戰'}</h3><p class="hint">2～4 人，不需要註冊。開房的人負責主持，整場不要關掉分頁。</p>
+   <div class="bar"><input id="code" maxlength="4" placeholder="房號" value="${esc(ST.prefill||lastRoom)}" autocomplete="off" aria-label="房號"><button class="btn ${ST.prefill?'':'ghost'}" id="join">加入房間</button></div>
+   <div class="bar"><button class="btn ${ST.prefill?'ghost':''}" id="create">建立房間</button>${saved?`<button class="btn ghost" id="resume">繼續主持房間 ${esc(saved.code)}</button>`:''}</div></div>
+  <div class="mode"><h3>單機練習</h3><p class="hint">跟電腦對手打一季。</p><div class="bar">${[1,2,3].map(n=>`<button class="btn ghost" data-n="${n}">${n} 個對手</button>`).join('')}</div></div>
+ </div>
+ <details><summary>怎麼玩</summary><ol class="rules">
+  <li>每輪開始抽一張聯盟事件，影響所有球團。</li>
+  <li>輪到你時先領聯盟分紅 3，再自動打一場比賽：戰力加骰子比大小。贏球人氣上升、門票多，周邊也好賣。</li>
+  <li>每回合最多打 2 張卡：攻擊對手、投資球場、簽人或補錢。防禦卡留在手上，被攻擊時自動擋下。</li>
+  <li>回合結束付全隊薪水、球場維護費 2，以及周邊超過 4 件的倉儲費。</li>
+  <li>球員特性：玻璃人容易受傷，人氣王帶動門票和周邊，新秀會成長，老將便宜但容易受傷。</li>
+  <li>撐到只剩一隊就贏；打滿 ${MAXR} 輪時，勝場最多的拿總冠軍獎金 +10，再比現金。</li>
+ </ol></details></div>`;
+}
+function render(){
+ const app=$('#app');
+ $('#round').textContent=G?.status==='play'||G?.status==='over'?`第 ${Math.min(G.round,MAXR)} / ${MAXR} 輪`:'';
+ const msg=(ST.err?`<p class="err">${esc(ST.err)}</p>`:'')+(ST.info?`<p class="hint">${esc(ST.info)}</p>`:'')+
+  (ST.linkLost?`<div class="banner"><b>和房主的連線中斷了</b><button class="btn sm" id="rejoin">重新連線</button><button class="btn sm ghost" id="leave2">回到首頁</button></div>`:'');
+ if(!G||!ST.mode)app.innerHTML=msg+startView();
+ else if(G.status==='lobby')app.innerHTML=msg+lobbyView();
+ else app.innerHTML=msg+playView();
+ const on=(id,f)=>{const el=document.getElementById(id);if(el)el.onclick=f};
+ on('create',()=>{if(needName())hostRoom(null)});
+ on('resume',()=>{if(!needName())return;try{hostRoom(JSON.parse(store.get('bc-host')))}catch(e){}});
+ on('join',()=>{if(needName())joinRoom($('#code').value)});
+ const ci=$('#code');if(ci)ci.onkeydown=e=>{if(e.key==='Enter'&&needName())joinRoom(ci.value)};
+ app.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>startLocal(+b.dataset.n));
+ app.querySelectorAll('.card').forEach(b=>b.onclick=()=>cardTap(+b.dataset.i));
+ on('end',()=>dispatch({type:'end'}));
+ on('skip',()=>dispatch({type:'skip',v:G.v}));
+ on('leave',leave);on('leave2',leave);on('again',()=>{G=null;ST.mode=null;render()});
+ on('rejoin',()=>joinRoom(ST.code));
+ on('relobby',()=>dispatch({type:'relobby'}));
+ on('addai',()=>dispatch({type:'addai'}));
+ on('go',()=>dispatch({type:'start'}));
+ on('invite',async()=>{const url=inviteLink(),b=$('#invite');
+  try{if(navigator.share){await navigator.share({title:'燒錢球團',text:'來燒錢球團一起當老闆！房號 '+ST.code,url});return}}catch(e){if(e?.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);b.textContent='連結已複製'}catch(e){b.textContent=url}});
+ app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>dispatch({type:'rm',i:+b.dataset.rm}));
+}
+setInterval(()=>{if(G?.status==='play'&&ST.mode!=='local'&&G.teams[G.cur]&&!G.teams[G.cur].ai&&G.teams[G.cur].uid!==ST.me&&!$('#sheet').classList.contains('show'))render()},10000);
+window.addEventListener('beforeunload',e=>{if(ST.mode==='host'&&G?.status==='play'){e.preventDefault();e.returnValue=''}});
+render();
+}
+</script>
+</body>
+</html>
